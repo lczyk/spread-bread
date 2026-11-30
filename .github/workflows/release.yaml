@@ -130,7 +130,7 @@ jobs:
           done
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@v4.1.3
+        uses: sigstore/cosign-installer@v4.1.4
 
       - name: Cosign keyless sign binaries (produce .cosign.bundle sidecars)
         run: |
