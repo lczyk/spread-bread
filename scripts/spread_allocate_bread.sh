@@ -97,6 +97,21 @@ if [ "$tar_backend" = bsdtar ]; then
     echo "note: gnu tar cannot extract in $container_name (host emulation); using bsdtar"
 fi
 
+# x86_64 jemalloc segfaults under qemu-user on an arm64 host, which hands the
+# guest addresses above 2^47. A guest base of 2^47 keeps them below it. sshd
+# hands the variable to every session; where no qemu runs, nothing reads it.
+# Override, or disable with an empty value, via BREAD_QEMU_GUEST_BASE.
+guest_base="${BREAD_QEMU_GUEST_BASE-0x800000000000}"
+if [ "$arch" = amd64 ] && [ -n "$guest_base" ]; then
+    case "$(docker info --format '{{.Architecture}}' 2>/dev/null)" in
+        aarch64|arm64)
+            docker exec "$container_name" sh -c \
+                "echo 'SetEnv QEMU_GUEST_BASE=$guest_base' >> /etc/ssh/sshd_config && pkill -HUP -ox sshd"
+            echo "note: amd64 on an arm64 host; QEMU_GUEST_BASE=$guest_base set in $container_name"
+            ;;
+    esac
+fi
+
 if [ "$mode" = publish ]; then
     host=127.0.0.1
     # The ephemeral host port docker mapped to the container's sshd.
