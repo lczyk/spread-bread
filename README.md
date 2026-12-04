@@ -71,6 +71,16 @@ ubuntu 26.04's patched GNU tar (`1.35+dfsg-4ubuntu0.x`) resolves extraction path
 
 the images work around it: `/bin/tar` is a shim that probes GNU tar once per container and, if it is broken, routes *extraction* to `bsdtar` (see `images/files/tar-shim.sh`). creation stays on GNU tar, which spread needs for `--sort=name` when it packs artifacts. on unaffected hosts the shim is inert.
 
+### jemalloc under emulation (amd64 on arm64)
+
+x86_64 jemalloc packs pointers into 47 bits, and `qemu-x86_64` on an arm64 host hands the guest addresses above that, so anything linked against `libjemalloc2` segfaults at startup with `qemu: uncaught target signal 11` ([jemalloc#3040](https://github.com/jemalloc/jemalloc/issues/3040), fixed upstream but not yet in a release). Docker Desktop's Rosetta does not have the problem, but it needs `/proc`, so a binary run in a bare `chroot` falls back to qemu and crashes there.
+
+the allocate scripts work around it: for an amd64 system on an arm64 docker host they have the container's sshd set `QEMU_GUEST_BASE=0x800000000000` for every session, which keeps guest addresses below 2^47. where no qemu runs, nothing reads the variable. a fixed guest base can collide with what a large binary wants to map, so `BREAD_QEMU_GUEST_BASE` overrides the value, and setting it empty turns the workaround off:
+
+```
+BREAD_QEMU_GUEST_BASE= spread
+```
+
 ### sshd under emulation (26.10)
 
 since openssh 10.4, sshd drops a connection before auth when it cannot install its pre-auth seccomp filter, and qemu-user (every non-native arch) and Docker Desktop's Rosetta (amd64 on apple silicon) always refuse that filter. 26.10 ships openssh `10.5p1`, so under emulation every connection ends with `ssh_sandbox_child: prctl(PR_SET_SECCOMP): Invalid argument [preauth]` in sshd's log, and spread gives up with `ssh: handshake failed: EOF`.
