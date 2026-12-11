@@ -37,7 +37,8 @@ jobs:
           path: .
 
       - name: Build images for ${{ matrix.arch }}
-        run: make build-bread build-bread-chisel-releases build-bread-docker build-bread-test ARCH=${{ matrix.arch }}
+        # Two at a time, as hack/build_images.rb does; -O keeps each image's log whole.
+        run: make -j2 -O build-bread build-bread-chisel-releases build-bread-docker build-bread-test ARCH=${{ matrix.arch }}
 
       - name: Install spread (host-side, from cached cross-compiled binary)
         run: |

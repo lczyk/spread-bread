@@ -198,12 +198,14 @@ spread-bread/
   hack/
     build_binaries.sh            # cross-compile chisel + spread + docker cli + peel in an ubuntu/go builder (per arch in ci)
     build_image.sh               # per-image build w/ hash-stamp short-circuit
-    build_images.rb              # build + save every published image for one arch, with config digests (ci)
-    publish_images.rb            # push to ghcr only the tags whose images changed, then sign (ci)
+    build_images.rb              # build every published image for one arch + save them as one OCI layout, with config digests (ci)
+    oci_layout.rb                # read + merge OCI image layouts (shared by build_images.rb and publish_images.rb)
+    publish_images.rb            # stitch the per-arch layouts into multiarch indexes, push to ghcr only the tags that changed, then sign (ci)
     config_digest.rb             # image identity that survives pushing (shared by the two above)
     build_config.rb              # config.yaml for the other scripts; --make emits it for the makefile
     hash_inputs.rb               # what each build depends on: make stamps, ci cache keys, release inputs
     bump_revision.rb             # bump REVISION + commit "release: r<N>"
+    superseded.sh                # has main moved past this REVISION? lets a queued release stop early (ci)
     check_base.sh                # detect upstream ubuntu base digest drift; rewrite @sha256 pins
     inline_scripts.rb            # splice scripts/*.sh into yaml templates
     pack_lxd.sh                  # pack a built image as an LXD split image (release assets for the lxd backend)
@@ -282,8 +284,11 @@ it packs the host arch's images with `hack/pack_lxd.sh`, serves them over http t
 `release.yaml` triggers on push of an `r[0-9]+` tag. on success it:
 
 - builds the binary cache + all images -- amd64 / arm64 on per-arch native runners, the rest under qemu.
-- pushes 15 multiarch manifests to `ghcr.io/lczyk/spread-bread/{bread,bread-chisel-releases,bread-docker}:<ver>`.
+- pushes 15 multiarch OCI image indexes to `ghcr.io/lczyk/spread-bread/{bread,bread-chisel-releases,bread-docker}:<ver>`.
+  each arch's images are saved as one OCI layout with gzipped layers, so the push only uploads the blobs ghcr lacks, a few tags at a time.
 - attaches `inlined/*.yaml`, plus the LXD images of the native arches, to a rolling github release called `downloads`. older `r*` releases are deleted (release objects only; the underlying tags stay).
+
+releases queue up rather than cancel each other. a run whose `REVISION` main has already moved past stops before building, or before publishing if the newer bump landed while it built (`hack/superseded.sh`); the newer run publishes everything, and the older `r<N>` gets no tag or release.
 
 ci (`ci.yaml`) is build + test on every PR + push to main; no publish.
 

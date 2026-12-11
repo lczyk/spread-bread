@@ -15,6 +15,12 @@ run-name: Release ${{ github.event.head_commit.message || github.ref_name }}
 # signature bundles). ghcr image tags are versioned per-flavour
 # (ghcr.io/<repo>/{bread,bread-chisel-releases,bread-docker}:<ver>) and stay around
 # as overwrite-on-push tags.
+#
+# Runs queue up rather than cancel each other, so two merges in a row mean two
+# releases back to back. A run whose REVISION main has already moved past
+# stops early (hack/superseded.sh): once before building, and again before
+# publishing, since a newer bump can land while it builds. It stops only
+# between phases, never in the middle of a push.
 
 on:
   push:
@@ -34,6 +40,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.read.outputs.tag }}
+      superseded: ${{ steps.superseded.outputs.superseded }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -58,15 +65,36 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+      - name: Check main has no newer REVISION
+        id: superseded
+        run: hack/superseded.sh
+
   build:
     needs: revision
+    if: needs.revision.outputs.superseded != 'true'
     uses: ./.github/workflows/build.yaml
     permissions:
       contents: read
       actions: read
 
-  push-ghcr:
+  # The build can take long enough for another merge to bump REVISION.
+  still-latest:
     needs: build
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      superseded: ${{ steps.superseded.outputs.superseded }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Check main has no newer REVISION
+        id: superseded
+        run: hack/superseded.sh
+
+  push-ghcr:
+    needs: still-latest
+    if: needs.still-latest.outputs.superseded != 'true'
     uses: ./.github/workflows/push-ghcr.yaml
     permissions:
       contents: read
@@ -74,7 +102,8 @@ jobs:
       id-token: write
 
   publish-release:
-    needs: [revision, build]
+    needs: [revision, still-latest]
+    if: needs.still-latest.outputs.superseded != 'true'
     runs-on: ubuntu-24.04
     # The LXD images are 20 rootfs tarballs to download and re-upload.
     timeout-minutes: 20
@@ -157,52 +186,37 @@ jobs:
           files: release-out/*
           make_latest: true
           fail_on_unmatched_files: true
+          # One line per paragraph: GitHub renders a release body like a
+          # comment, where every newline is a line break.
           body: |
             rolling distribution release for the spread-bread project.
 
-            **inlined spread yamls** -- self-contained spread configs for the
-            bread + bread-chisel-releases ghcr images. each yaml has the
-            allocate / discard glue inlined and points at the matching ghcr
-            multiarch image (ghcr.io/lczyk/spread-bread/<flavour>:<ver>).
-            drop one into your project as `spread.yaml`:
+            **inlined spread yamls** -- self-contained spread configs for the `bread` and `bread-chisel-releases` ghcr images. each yaml has the allocate / discard glue inlined and points at the matching ghcr multiarch image (`ghcr.io/lczyk/spread-bread/<flavour>:<ver>`). drop one into your project as `spread.yaml`:
 
             ```
             curl -fsSL https://github.com/lczyk/spread-bread/releases/latest/download/bread-chisel-releases-26.04.yaml -o spread.yaml
             spread
             ```
 
-            each yaml also has an opt-in `lxd` backend that runs the same
-            image as an LXD container, on the host's arch (amd64 / arm64):
-            `spread lxd:`. it imports the matching
-            `<flavour>-<ver>-<arch>.lxd-{meta.tar.gz,rootfs.tar.zst}` split
-            image from this release, keyed by its `.lxd-fingerprint`.
+            each yaml also has an opt-in `lxd` backend that runs the same image as an LXD container, on the host's arch (amd64 / arm64): `spread lxd:`. it imports the matching `<flavour>-<ver>-<arch>.lxd-{meta.tar.gz,rootfs.tar.zst}` split image from this release, keyed by its `.lxd-fingerprint`.
 
-            **precompiled spread binaries** -- statically-linked spread CLI
-            for linux amd64 / arm64 / s390x / ppc64le / riscv64 / armhf, cross-compiled with
-            go 1.25.x. each
-            binary ships with a `.sha256` checksum sidecar and a
-            `.cosign.bundle` keyless signature bundle.
+            `bread-docker` has no yaml here: a project using it writes its own backend, after the pattern in the README.
+
+            **precompiled spread binaries** -- statically-linked spread CLI for linux amd64 / arm64 / s390x / ppc64le / riscv64 / armhf, cross-compiled with go 1.25.x. each binary ships with a `.sha256` checksum sidecar and a `.cosign.bundle` keyless signature bundle.
 
             ```
             curl -fsSL https://github.com/lczyk/spread-bread/releases/latest/download/spread-linux-amd64 -o /usr/local/bin/spread
             chmod +x /usr/local/bin/spread
             ```
 
-            **precompiled chisel-hacked binaries** -- chisel v1.5.1 with
-            CHISEL_HACKS patches applied. when `CHISEL_HACKS=1` is set,
-            skips release maintenance checks and validates releases with a
-            faster path conflict check -- used by chisel-releases tests
-            against in-development releases.
-            ships with `.sha256` and `.cosign.bundle` sidecars.
+            **precompiled chisel-hacked binaries** -- chisel v1.5.1 with CHISEL_HACKS patches applied. when `CHISEL_HACKS=1` is set, skips release maintenance checks and validates releases with a faster path conflict check -- used by chisel-releases tests against in-development releases. ships with `.sha256` and `.cosign.bundle` sidecars.
 
             ```
             curl -fsSL https://github.com/lczyk/spread-bread/releases/latest/download/chisel-hacked-linux-amd64 -o /usr/local/bin/chisel-hacked
             chmod +x /usr/local/bin/chisel-hacked
             ```
 
-            **ghcr image tags** stay around indefinitely under their
-            per-version tag (`ghcr.io/lczyk/spread-bread/<flavour>:<ver>`)
-            and are signed via cosign keyless OIDC at publish time.
+            **ghcr image tags** stay around indefinitely under their per-version tag (`ghcr.io/lczyk/spread-bread/<flavour>:<ver>`) and are signed via cosign keyless OIDC at publish time.
 
       # Only after the new release exists, so a failed publish never leaves
       # the repo without a "latest" release.

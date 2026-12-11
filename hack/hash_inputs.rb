@@ -23,7 +23,7 @@ BREAD_FILES = %w[
 CHISEL_FILES = %w[images/files/lazy-apt.sh images/files/apt-mirror.sh].freeze
 BINARIES_SCRIPT = "hack/build_binaries.sh"
 # How images are built and saved, as opposed to what goes into them.
-IMAGE_BUILD_SCRIPTS = %w[hack/build_image.sh hack/build_images.rb hack/build_config.rb].freeze
+IMAGE_BUILD_SCRIPTS = %w[hack/build_image.sh hack/build_images.rb hack/build_config.rb hack/oci_layout.rb].freeze
 
 def sha256(text) = Digest::SHA256.hexdigest(text)
 
@@ -69,7 +69,7 @@ def image(flavour, ver, arch)
 end
 
 # The images, plus how they're saved and digested (the digests are cached
-# alongside the tarballs).
+# alongside the layout).
 def images(arch)
   lines = BuildConfig::PUBLISHED_FLAVOURS.product(BuildConfig::VERSIONS).map do |flavour, ver|
     "#{image(flavour, ver, arch)}  #{flavour}-#{ver}-#{arch}\n"
