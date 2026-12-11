@@ -30,8 +30,9 @@ permissions:
 
 jobs:
   refresh:
-    # The digest lookup talks to the registry and needs no docker daemon.
-    runs-on: ubuntu-slim
+    # Not ubuntu-slim: make needs ruby (hack/build_config.rb), which slim
+    # lacks. The digest lookup itself needs buildx but no docker daemon.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
 
     steps:
