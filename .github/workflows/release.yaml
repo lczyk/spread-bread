@@ -13,7 +13,7 @@ run-name: Release ${{ github.event.head_commit.message || github.ref_name }}
 # "downloads" and carries the inlined/*.yaml distribution artefacts +
 # precompiled spread binaries (with sha256 sidecars and cosign keyless
 # signature bundles). ghcr image tags are versioned per-flavour
-# (ghcr.io/<repo>/{bread,bread-chisel-releases}:<ver>) and stay around
+# (ghcr.io/<repo>/{bread,bread-chisel-releases,bread-docker}:<ver>) and stay around
 # as overwrite-on-push tags.
 
 on:

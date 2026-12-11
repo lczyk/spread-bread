@@ -1,7 +1,7 @@
 name: Build and Test
 
 # Reusable. Per-arch native runner builds all bread / bread-chisel-releases /
-# bread-test images for its arch (no qemu, no cross-arch matrix entry per
+# bread-docker / bread-test images for its arch (no qemu, no cross-arch matrix entry per
 # runner) and then runs spread-in-spread tests scoped to the same arch, and
 # the same contract on LXD (tests/run_lxd.sh).
 
@@ -37,7 +37,7 @@ jobs:
           path: .
 
       - name: Build images for ${{ matrix.arch }}
-        run: make build-bread build-bread-chisel-releases build-bread-test ARCH=${{ matrix.arch }}
+        run: make build-bread build-bread-chisel-releases build-bread-docker build-bread-test ARCH=${{ matrix.arch }}
 
       - name: Install spread (host-side, from cached cross-compiled binary)
         run: |
