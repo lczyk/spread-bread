@@ -15,6 +15,7 @@ include .stamp/config.mk
 #   make build-bread VER=24.04
 #   make build-bread VER=24.04 ARCH=amd64
 #   make build-bread-chisel-releases ARCH=arm64
+#   make build-bread-docker VER=26.04
 VER  ?=
 ARCH ?=
 SELECTED_VERS   := $(if $(strip $(VER)),$(VER),$(VERSIONS))
@@ -31,6 +32,7 @@ FULL_VER_ARCH := $(foreach v,$(VERSIONS),$(foreach a,$(ARCHES),$(v)-$(a)))
 
 BREAD_STAMPS  := $(addprefix .stamp/bread-,$(SELECTED_VER_ARCH))
 CHISEL_STAMPS := $(addprefix .stamp/bread-chisel-releases-,$(SELECTED_VER_ARCH))
+BREAD_DOCKER_STAMPS := $(addprefix .stamp/bread-docker-,$(SELECTED_VER_ARCH))
 
 # The test-host image only exists at 26.04, native arches only. ARCH
 # narrowing applies.
@@ -50,13 +52,16 @@ help:  ## Show this help
 all: build-all inline  ## Build all images + generate inlined yamls
 
 .PHONY: build-all
-build-all: build-bread build-bread-chisel-releases  ## Build all images (narrow via VER=... ARCH=...)
+build-all: build-bread build-bread-chisel-releases build-bread-docker  ## Build all images (narrow via VER=... ARCH=...)
 
 .PHONY: build-bread
 build-bread: $(BREAD_STAMPS)  ## Build bread images (narrow via VER=... ARCH=...)
 
 .PHONY: build-bread-chisel-releases
 build-bread-chisel-releases: $(CHISEL_STAMPS)  ## Build bread-chisel-releases images (narrow via VER=... ARCH=...)
+
+.PHONY: build-bread-docker
+build-bread-docker: $(BREAD_DOCKER_STAMPS)  ## Build bread-docker images (narrow via VER=... ARCH=...)
 
 .PHONY: build-bread-test
 build-bread-test: $(BREAD_TEST_STAMPS)  ## Build the bread-test (26.04 only, native arches) test-host image
@@ -68,11 +73,11 @@ binaries: $(addprefix .stamp/binaries-,$(SELECTED_ARCHES))  ## Cross-compile chi
 # test-host image + inlined yamls first. Pass extra spread args via SPREAD_ARGS,
 # e.g. make test SPREAD_ARGS='-debug'.
 SPREAD_ARGS ?=
-# The contract-bread-chisel-releases run task allocates the per-version
-# bread-chisel-releases:<ver>-<arch> images via the host docker socket, so all
-# versions (host arch) must exist before the suite runs.
+# The contract run tasks allocate the per-version <flavour>:<ver>-<arch>
+# images via the host docker socket, so all versions (host arch) must exist
+# before the suite runs.
 TEST_STAMPS := .stamp/bread-test-26.04-$(SELECTED_ARCH) \
-	$(foreach v,$(VERSIONS),.stamp/bread-chisel-releases-$(v)-$(SELECTED_ARCH))
+	$(foreach v,$(VERSIONS),.stamp/bread-chisel-releases-$(v)-$(SELECTED_ARCH) .stamp/bread-docker-$(v)-$(SELECTED_ARCH))
 .PHONY: test
 test: $(TEST_STAMPS) inline  ## Run the spread test suite (host arch; ARCH=... to override, SPREAD_ARGS=... for flags)
 	cd tests && spread $(SPREAD_ARGS) outer:ubuntu-26.04-$(SELECTED_ARCH)
@@ -110,7 +115,7 @@ inline: $(INLINED)  ## Generate inlined/*.yaml from templates/*.yaml.in
 .PHONY: FORCE
 FORCE:
 
-.PRECIOUS: .stamp/bread-% .stamp/bread-chisel-releases-% .stamp/bread-test-% .stamp/binaries-%
+.PRECIOUS: .stamp/bread-% .stamp/bread-chisel-releases-% .stamp/bread-docker-% .stamp/bread-test-% .stamp/binaries-%
 
 .stamp:
 	@mkdir -p $@
@@ -121,6 +126,7 @@ FORCE:
 FULL_BINARIES_STAMPS := $(addprefix .stamp/binaries-,$(ARCHES))
 FULL_BREAD_STAMPS    := $(addprefix .stamp/bread-,$(FULL_VER_ARCH))
 FULL_CHISEL_STAMPS   := $(addprefix .stamp/bread-chisel-releases-,$(FULL_VER_ARCH))
+FULL_BREAD_DOCKER_STAMPS := $(addprefix .stamp/bread-docker-,$(FULL_VER_ARCH))
 FULL_TEST_STAMPS     := $(addprefix .stamp/bread-test-26.04-,$(ARCHES))
 
 # Cross-compile chisel + spread + docker cli + peel for one arch in a Canonical
@@ -153,6 +159,9 @@ $(FULL_BREAD_STAMPS): .stamp/bread-%: .stamp/binaries-$$(call arch_of,$$*) FORCE
 $(FULL_CHISEL_STAMPS): .stamp/bread-chisel-releases-%: .stamp/bread-% .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
 	@hack/build_image.sh bread-chisel-releases-$*
 
+$(FULL_BREAD_DOCKER_STAMPS): .stamp/bread-docker-%: .stamp/bread-% .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
+	@hack/build_image.sh bread-docker-$*
+
 $(FULL_TEST_STAMPS): .stamp/bread-test-%: .stamp/bread-% .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
 	@hack/build_image.sh bread-test-$*
 
@@ -176,7 +185,7 @@ nuke-spread:  ## Kill stray spread processes + force-remove bread containers (do
 .PHONY: clean
 clean:  ## Remove built images, stamps, generated inlined yamls, cached binaries
 	-@$(foreach va,$(FULL_VER_ARCH), \
-		$(DOCKER) rmi -f bread:$(va) bread-chisel-releases:$(va) 2>/dev/null ; )
+		$(DOCKER) rmi -f bread:$(va) bread-chisel-releases:$(va) bread-docker:$(va) 2>/dev/null ; )
 	-@$(foreach a,$(NATIVE_ARCHES), \
 		$(DOCKER) rmi -f bread-test:26.04-$(a) 2>/dev/null ; )
 	rm -rf .stamp

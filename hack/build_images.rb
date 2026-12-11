@@ -25,7 +25,7 @@ def tar_member(tar, name) = IO.popen(["tar", "-xOf", tar, name], &:read)
 # Emulated builds are ~single-core and the per-version chains are
 # independent, so build two at a time; past that they only contend for the
 # runner's cores. -O keeps each image's log whole.
-run("make", "-j2", "-O", "build-bread", "build-bread-chisel-releases", "ARCH=#{arch}")
+run("make", "-j2", "-O", "build-bread", "build-bread-chisel-releases", "build-bread-docker", "ARCH=#{arch}")
 
 FileUtils.mkdir_p(out)
 

@@ -47,6 +47,15 @@ case "$flavour" in
             --platform "$platform" \
             .
         ;;
+    bread-docker)
+        docker build \
+            --tag "bread-docker:$ver-$arch" \
+            --build-arg "BASE_TAG=$ver-$arch" \
+            --build-arg "BUILD_ARCH=$arch" \
+            --file "images/Dockerfile.bread-docker-$ver" \
+            --platform "$platform" \
+            .
+        ;;
     bread-test)
         docker build \
             --tag "bread-test:$ver-$arch" \
