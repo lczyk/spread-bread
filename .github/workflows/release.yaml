@@ -15,6 +15,12 @@ run-name: Release ${{ github.event.head_commit.message || github.ref_name }}
 # signature bundles). ghcr image tags are versioned per-flavour
 # (ghcr.io/<repo>/{bread,bread-chisel-releases,bread-docker}:<ver>) and stay around
 # as overwrite-on-push tags.
+#
+# Runs queue up rather than cancel each other, so two merges in a row mean two
+# releases back to back. A run whose REVISION main has already moved past
+# stops early (hack/superseded.sh): once before building, and again before
+# publishing, since a newer bump can land while it builds. It stops only
+# between phases, never in the middle of a push.
 
 on:
   push:
@@ -34,6 +40,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.read.outputs.tag }}
+      superseded: ${{ steps.superseded.outputs.superseded }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -58,15 +65,36 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
+      - name: Check main has no newer REVISION
+        id: superseded
+        run: hack/superseded.sh
+
   build:
     needs: revision
+    if: needs.revision.outputs.superseded != 'true'
     uses: ./.github/workflows/build.yaml
     permissions:
       contents: read
       actions: read
 
-  push-ghcr:
+  # The build can take long enough for another merge to bump REVISION.
+  still-latest:
     needs: build
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      superseded: ${{ steps.superseded.outputs.superseded }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Check main has no newer REVISION
+        id: superseded
+        run: hack/superseded.sh
+
+  push-ghcr:
+    needs: still-latest
+    if: needs.still-latest.outputs.superseded != 'true'
     uses: ./.github/workflows/push-ghcr.yaml
     permissions:
       contents: read
@@ -74,7 +102,8 @@ jobs:
       id-token: write
 
   publish-release:
-    needs: [revision, build]
+    needs: [revision, still-latest]
+    if: needs.still-latest.outputs.superseded != 'true'
     runs-on: ubuntu-24.04
     # The LXD images are 20 rootfs tarballs to download and re-upload.
     timeout-minutes: 20
