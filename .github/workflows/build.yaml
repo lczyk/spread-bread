@@ -35,4 +35,4 @@ jobs:
          {"runner": "ubuntu-24.04",     "arch": "s390x",   "qemu": true, "login": true},
          {"runner": "ubuntu-24.04",     "arch": "ppc64le", "qemu": true, "login": true},
          {"runner": "ubuntu-24.04",     "arch": "riscv64", "qemu": true, "login": true},
-         {"runner": "ubuntu-24.04-arm", "arch": "armhf",   "login": true}]
+         {"runner": "ubuntu-24.04-arm", "arch": "armhf",   "qemu": true, "login": true}]

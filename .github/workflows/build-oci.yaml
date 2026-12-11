@@ -6,8 +6,9 @@ name: Build OCI images
 # image-digests-<arch>, so the publish step can tell what changed before
 # downloading any layout.
 #
-# amd64 / arm64 build on native runners. armhf builds on the arm64 runner,
-# whose cpu runs armv7 userland natively. The rest have no hosted runners
+# amd64 / arm64 build on native runners. armhf builds on the arm64 runner:
+# most of its machines run armv7 userland natively, and qemu covers the ones
+# whose cpu has no 32-bit mode. The rest have no hosted runners
 # and build under qemu on amd64 (slow). Neither kind gets the test suite;
 # they are published after only a login check.
 #
