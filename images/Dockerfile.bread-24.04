@@ -1,4 +1,4 @@
-# Bread image: Ubuntu 24.04 + sshd only (+ peel, to boot it under LXD).
+# Bread image: Ubuntu 24.04 + sshd + curl (+ peel, to boot it under LXD).
 
 FROM docker.io/library/ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
@@ -13,7 +13,8 @@ RUN --mount=type=bind,source=images/files/apt-mirror.sh,target=/usr/local/bin/br
     printf 'path-exclude /usr/share/man/*\npath-exclude /usr/share/doc/*\npath-exclude /usr/share/info/*\n' \
         > /etc/dpkg/dpkg.cfg.d/01-nodoc && \
     apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server libarchive-tools && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        openssh-server libarchive-tools curl ca-certificates && \
     mkdir -p /var/run/sshd && \
     echo 'root:bread' | chpasswd && \
     echo "PermitRootLogin yes" >> /etc/ssh/sshd_config && \

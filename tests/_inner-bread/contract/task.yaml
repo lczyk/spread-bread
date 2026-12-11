@@ -26,6 +26,16 @@ execute: |
       exit 1
   fi
 
+  command -v curl >/dev/null || {
+      echo "missing command: curl"
+      exit 1
+  }
+  # curl is no use over https without the ca bundle.
+  test -s /etc/ssl/certs/ca-certificates.crt || {
+      echo "missing ca bundle: /etc/ssl/certs/ca-certificates.crt"
+      exit 1
+  }
+
   # peel, the init the image boots with under LXD.
   test -x /usr/sbin/init || {
       echo "missing /usr/sbin/init (peel)"

@@ -156,13 +156,14 @@ arch_of = $(lastword $(subst -, ,$(1)))
 $(FULL_BREAD_STAMPS): .stamp/bread-%: .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
 	@hack/build_image.sh bread-$*
 
-$(FULL_CHISEL_STAMPS): .stamp/bread-chisel-releases-%: .stamp/bread-% .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
-	@hack/build_image.sh bread-chisel-releases-$*
-
 $(FULL_BREAD_DOCKER_STAMPS): .stamp/bread-docker-%: .stamp/bread-% .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
 	@hack/build_image.sh bread-docker-$*
 
-$(FULL_TEST_STAMPS): .stamp/bread-test-%: .stamp/bread-% .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
+# Both built FROM bread-docker, which already carries the docker cli.
+$(FULL_CHISEL_STAMPS): .stamp/bread-chisel-releases-%: .stamp/bread-docker-% .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
+	@hack/build_image.sh bread-chisel-releases-$*
+
+$(FULL_TEST_STAMPS): .stamp/bread-test-%: .stamp/bread-docker-% .stamp/binaries-$$(call arch_of,$$*) FORCE | .stamp
 	@hack/build_image.sh bread-test-$*
 
 inlined/%.yaml: templates/%.yaml.in hack/inline_scripts.rb $(SCRIPTS)

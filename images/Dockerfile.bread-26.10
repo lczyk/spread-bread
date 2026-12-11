@@ -1,4 +1,4 @@
-# Bread image: Ubuntu 26.10 + sshd only (+ peel, to boot it under LXD).
+# Bread image: Ubuntu 26.10 + sshd + curl (+ peel, to boot it under LXD).
 
 FROM docker.io/library/ubuntu:26.10@sha256:29ac5e68db830ab61b7d77c1ffdb78c73f0631de88a5d77bf4399868f64f38dd AS base
 
@@ -13,7 +13,8 @@ RUN --mount=type=bind,source=images/files/apt-mirror.sh,target=/usr/local/bin/br
     printf 'path-exclude /usr/share/man/*\npath-exclude /usr/share/doc/*\npath-exclude /usr/share/info/*\n' \
         > /etc/dpkg/dpkg.cfg.d/01-nodoc && \
     apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server libarchive-tools && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+        openssh-server libarchive-tools curl ca-certificates && \
     mkdir -p /var/run/sshd && \
     echo 'root:bread' | chpasswd && \
     echo "PermitRootLogin yes" >> /etc/ssh/sshd_config && \

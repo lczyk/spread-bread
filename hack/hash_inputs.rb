@@ -45,9 +45,9 @@ def peel(arch)
   sha256(file_line(BINARIES_SCRIPT) + "ARCH=#{arch}\n" + pins.join)
 end
 
-# Images built FROM bread:<ver> with the go binaries copied in.
-def bread_deps(ver, arch)
-  [stamp_line("bread-#{ver}-#{arch}", image("bread", ver, arch)), stamp_line("binaries-#{arch}", binaries(arch))]
+# Images built FROM <base>:<ver> with the go binaries copied in.
+def base_deps(base, ver, arch)
+  [stamp_line("#{base}-#{ver}-#{arch}", image(base, ver, arch)), stamp_line("binaries-#{arch}", binaries(arch))]
 end
 
 def image(flavour, ver, arch)
@@ -56,11 +56,12 @@ def image(flavour, ver, arch)
     when "bread"
       ["images/Dockerfile.bread-#{ver}", *BREAD_FILES].map { |f| file_line(f) } + ["PEEL=#{peel(arch)}\n"]
     when "bread-chisel-releases"
-      ["images/Dockerfile.bread-chisel-releases-#{ver}", *CHISEL_FILES].map { |f| file_line(f) } + bread_deps(ver, arch)
+      ["images/Dockerfile.bread-chisel-releases-#{ver}", *CHISEL_FILES].map { |f| file_line(f) } +
+        base_deps("bread-docker", ver, arch)
     when "bread-docker"
-      [file_line("images/Dockerfile.bread-docker-#{ver}"), *bread_deps(ver, arch)]
+      [file_line("images/Dockerfile.bread-docker-#{ver}"), *base_deps("bread", ver, arch)]
     when "bread-test"
-      [file_line("tests/Dockerfile.bread-test-#{ver}"), *bread_deps(ver, arch)]
+      [file_line("tests/Dockerfile.bread-test-#{ver}"), *base_deps("bread-docker", ver, arch)]
     else
       abort "hash_inputs: unknown flavour: #{flavour}"
     end

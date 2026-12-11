@@ -23,8 +23,8 @@ prebuilt docker images + ready-to-use spread yamls so you can drop Canonical [`s
 
 three image flavours, each for ubuntu 22.04, 24.04, 25.10, 26.04, 26.10 x amd64 / arm64 / s390x / ppc64le / riscv64 / armhf, published as multiarch tags at `ghcr.io/lczyk/spread-bread/<flavour>:<ver>`. heads-up: s390x, ppc64le, riscv64 and armhf images build under qemu and ship with only a login check (no native runners); amd64 + arm64 are tested on every release:
 
-- **`bread`** -- base: ubuntu + sshd. general-purpose spread system; the test suite installs whatever else it needs. also ships [peel](https://github.com/canonical/peel) as `/sbin/init`, so the same image boots under LXD (see [lxd](#lxd-opt-in)); docker never runs it.
-- **`bread-chisel-releases`** -- bread + `chisel` + the shell + container tooling typically needed by [chisel-releases](https://github.com/canonical/chisel-releases) spread tests (curl, wget, git, jq, file, sudo, tree, docker, skopeo). `chisel` and `docker` are built from source (canonical/chisel + docker/cli pinned by version tag) so the bundled binaries are go 1.25+ and survive qemu emulation.
+- **`bread`** -- base: ubuntu + sshd + curl. general-purpose spread system; the test suite installs whatever else it needs. also ships [peel](https://github.com/canonical/peel) as `/sbin/init`, so the same image boots under LXD (see [lxd](#lxd-opt-in)); docker never runs it.
+- **`bread-chisel-releases`** -- `bread-docker` + `chisel` + the shell + container tooling typically needed by [chisel-releases](https://github.com/canonical/chisel-releases) spread tests (wget, git, jq, file, sudo, tree, skopeo). `chisel` and `docker` are built from source (canonical/chisel + docker/cli pinned by version tag) so the bundled binaries are go 1.25+ and survive qemu emulation.
 - **`bread-docker`** -- bread + the same from-source `docker` cli, and nothing else. for tests that are shell around `docker build` / `docker run` / `docker cp`, e.g. against rocks. it has no ready-made yaml; see [bread-docker](#bread-docker-bring-your-own-yaml).
 
 ## using (the common case)
@@ -160,7 +160,7 @@ the image has no daemon: the cli talks to the host's through the mounted socket,
 - **volumes don't map** a path inside the spread container is not a path on the daemon's host, so `docker run -v "$PWD:..."` mounts the host's directory, not the project copy. feed build contexts over stdin (`tar -c . | docker build -`) and move files with `docker cp`.
 - **ports don't map either** `docker run -p 8080:80` publishes on the daemon's host, so `localhost:8080` inside the spread container is not it. `docker exec` into the container, or connect to its bridge address.
 - **no buildx** `docker build` uses the legacy builder, so a Dockerfile that needs BuildKit (`RUN --mount`, ...) does not build.
-- **no curl, git or jq** the base image is ubuntu + sshd; install what the tests need in `prepare`, or in your own image.
+- **no git or jq** the base image is ubuntu + sshd + curl; install what the tests need in `prepare`, or in your own image.
 
 ## install spread
 
@@ -222,7 +222,7 @@ spread-bread/
     tests/{unit,integration,lib}/
   tests/                         # spread-in-spread contract tests against the inlined yamls
     spread.yaml                  # outer spread (uses the bread-test image as its system)
-    Dockerfile.bread-test-26.04  # test-host image: bread:26.04 + docker + spread (not published)
+    Dockerfile.bread-test-26.04  # test-host image: bread-docker:26.04 + spread (not published)
     contract-{bread,bread-chisel-releases,bread-docker}/run/task.yaml
     _inner-{bread,bread-chisel-releases}/contract/task.yaml
     _inner-bread-docker/         # a whole inner project: bread-docker has no inlined yaml, so it brings its own spread.yaml

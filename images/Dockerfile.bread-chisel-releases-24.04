@@ -1,4 +1,4 @@
-# Bread-chisel-releases image: bread + chisel + tooling commonly
+# Bread-chisel-releases image: bread-docker + chisel + tooling commonly
 # expected by chisel-releases spread tests.
 #
 # chisel is built from source (see hack/build_binaries.sh) and dropped
@@ -7,7 +7,7 @@
 
 ARG BASE_TAG=24.04-amd64
 ARG BUILD_ARCH=amd64
-FROM bread:${BASE_TAG}
+FROM bread-docker:${BASE_TAG}
 ARG BUILD_ARCH
 ARG APT_MIRROR=
 
@@ -16,16 +16,14 @@ RUN --mount=type=bind,source=images/files/apt-mirror.sh,target=/usr/local/bin/br
     export APT_CONFIG=/run/apt-mirror/apt.conf && bread-apt-mirror /run/apt-mirror && \
     apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        curl wget git jq file sudo tree \
+        wget git jq file sudo tree \
         skopeo iproute2 && \
     apt-get clean && rm -rf /var/lib/apt/lists/*
 
-COPY cache/binaries/chisel-hacked-${BUILD_ARCH} /usr/local/bin/chisel-hacked
-COPY cache/binaries/docker-${BUILD_ARCH}        /usr/local/bin/docker
+COPY --chmod=0755 cache/binaries/chisel-hacked-${BUILD_ARCH} /usr/local/bin/chisel-hacked
 # NOTE: ship only the hacked chisel; `chisel` is a symlink to it so bare
 # `chisel` invocations (e.g. the spread install-slices lib) pick up CHISEL_HACKS.
-RUN chmod +x /usr/local/bin/chisel-hacked /usr/local/bin/docker && \
-    ln -s chisel-hacked /usr/local/bin/chisel
+RUN ln -s chisel-hacked /usr/local/bin/chisel
 
 # Lazy-apt shim: auto-runs apt-get update on first non-update apt/apt-get call,
 # then self-destructs so subsequent calls hit real apt directly.
