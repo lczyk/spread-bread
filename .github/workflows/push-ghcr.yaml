@@ -3,7 +3,7 @@ name: Push to GHCR
 # Reusable. Publishes the multiarch images from build-oci.yaml's artefacts
 # to ghcr.io/<repo>/{bread,bread-chisel-releases,bread-docker}:<ver> via
 # hack/publish_images.rb: tags whose images ghcr already has are skipped,
-# so the tarballs are only downloaded when something needs pushing.
+# so the layouts are only downloaded when something needs pushing.
 #
 # Expects image-digests-<arch> and images-<arch> artefacts from the same
 # workflow run.
@@ -17,7 +17,9 @@ env:
 jobs:
   stitch-and-push:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # A release that changes the base image pushes every tag and signs them
+    # one by one.
+    timeout-minutes: 45
     permissions:
       contents: read
       packages: write
@@ -37,14 +39,14 @@ jobs:
       - name: Login to GHCR
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | \
-              buildah login --username "${{ github.actor }}" \
+              skopeo login --username "${{ github.actor }}" \
                   --password-stdin "${REPO%%/*}"
 
       - name: Plan which tags to push
         id: plan
         run: hack/publish_images.rb plan artefacts "$REPO" plan.json
 
-      - name: Download per-arch image tarballs
+      - name: Download per-arch image layouts
         if: steps.plan.outputs.push == 'true'
         uses: actions/download-artifact@v8.0.2
         with:

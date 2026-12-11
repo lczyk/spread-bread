@@ -1,10 +1,10 @@
-name: Build OCI image tarballs
+name: Build OCI images
 
 # Reusable. Per-arch runner builds every published flavour's images and
-# saves each as a docker-archive tarball (hack/build_images.rb). Tarballs
-# upload as images-<arch>, and their config digests alone as
+# saves them into one OCI image layout (hack/build_images.rb). The layout
+# uploads as images-<arch>, and the images' config digests alone as
 # image-digests-<arch>, so the publish step can tell what changed before
-# downloading any tarball.
+# downloading any layout.
 #
 # amd64 / arm64 build on native runners. armhf builds on the arm64 runner,
 # whose cpu runs armv7 userland natively. The rest have no hosted runners
@@ -57,7 +57,7 @@ jobs:
 
       # Hit -> skip the build entirely; matters most for the slow qemu lanes.
       # Miss -> build and the cache auto-saves at job end.
-      - name: Restore image tarball cache
+      - name: Restore image layout cache
         id: images-cache
         uses: actions/cache@v6.1.0
         with:
@@ -66,8 +66,8 @@ jobs:
 
       # A cache saved by a PR is out of reach of main, so the release after a
       # merge would rebuild what the PR's ci just built. Every build leaves a
-      # prebuilt-<arch>-<hash> marker artefact next to its tarballs; find one
-      # for these inputs and take that run's tarballs instead. Only runs of
+      # prebuilt-<arch>-<hash> marker artefact next to its layout; find one
+      # for these inputs and take that run's layout instead. Only runs of
       # this repo count: a fork's PR can upload anything under any name.
       - name: Fetch ${{ matrix.arch }} images built by another run
         id: images-reuse
@@ -102,7 +102,7 @@ jobs:
       # Without a build the daemon has nothing to run yet.
       - name: Load prebuilt ${{ matrix.arch }} images
         if: (matrix.login || matrix.lxd) && (steps.images-cache.outputs.cache-hit == 'true' || steps.images-reuse.outputs.hit == 'true')
-        run: for f in images-out/*.tar; do docker load -i "$f"; done
+        run: hack/build_images.rb --load ${{ matrix.arch }} images-out
 
       # These images get no test suite, so at least log into each one the
       # way spread does. A running sshd is not enough; see images/files/seccomp-shim.c.
@@ -157,11 +157,13 @@ jobs:
           # zstd already
           compression-level: 0
 
-      - name: Upload ${{ matrix.arch }} image tarballs
+      - name: Upload ${{ matrix.arch }} image layout
         uses: actions/upload-artifact@v7.0.2
         with:
           name: images-${{ matrix.arch }}
           path: images-out/
+          # the layers are gzipped already
+          compression-level: 0
 
       - name: Upload ${{ matrix.arch }} image digests
         uses: actions/upload-artifact@v7.0.2
@@ -169,7 +171,7 @@ jobs:
           name: image-digests-${{ matrix.arch }}
           path: images-out/digests.json
 
-      # Last, so a marker always has its tarballs. See the fetch step above.
+      # Last, so a marker always has its layout. See the fetch step above.
       - name: Upload ${{ matrix.arch }} prebuilt marker
         uses: actions/upload-artifact@v7.0.2
         with:

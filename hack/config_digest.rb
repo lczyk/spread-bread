@@ -1,7 +1,7 @@
-# Hash of an image config's content rather than its bytes: pushing a
-# docker-archive image to a registry re-serialises the config JSON, so its
-# blob digest changes while the image does not. Sorting keys before hashing
-# makes the local tarball and the registry copy agree.
+# Hash of an image config's content rather than its bytes: tools that
+# re-serialise the config JSON on the way to a registry change its blob
+# digest while the image stays the same. Sorting keys before hashing makes
+# the local copy and the registry copy agree either way.
 
 require "digest"
 require "json"

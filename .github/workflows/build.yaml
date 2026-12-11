@@ -1,15 +1,15 @@
 name: Build
 
 # Reusable. Cross-compiles the go binaries, then builds + tests the native
-# images and builds the image tarballs side by side. Leaves binaries-<arch>
+# images and builds the OCI image layouts side by side. Leaves binaries-<arch>
 # and images-<arch> artefacts for the caller. Shared by ci.yaml and
 # release.yaml so both build the same way.
 
 on:
   workflow_call:
     inputs:
-      # ci leaves out the native tarballs: build-and-test already builds and
-      # tests those images, and only release.yaml publishes the tarballs.
+      # ci leaves out the native layouts: build-and-test already builds and
+      # tests those images, and only release.yaml publishes the layouts.
       native-images:
         type: boolean
         default: true

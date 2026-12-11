@@ -10,15 +10,19 @@
 #   publish_images.rb sign <repo> <plan.json> [--dry-run]
 #
 # <dir> holds the downloaded artefacts: image-digests-<arch>/digests.json for
-# plan, images-<arch>/<flavour>-<ver>-<arch>.tar for push. <repo> is e.g.
-# ghcr.io/lczyk/spread-bread. sign signs pushed tags; skipped ones are only
-# signed if their existing signature doesn't verify.
+# plan, images-<arch>/oci (build_images.rb's OCI layout) for push. <repo> is
+# e.g. ghcr.io/lczyk/spread-bread. sign signs pushed tags; skipped ones are
+# only signed if their existing signature doesn't verify.
 
 require "digest"
 require "json"
 require "open3"
 require_relative "build_config"
 require_relative "config_digest"
+require_relative "oci_layout"
+
+# Tags pushed at once. Each push is mostly waiting on the registry.
+PUSH_JOBS = 4
 
 def run(*cmd)
   system(*cmd) or abort "publish_images: #{cmd.join(" ")} failed"
@@ -78,25 +82,49 @@ def plan(dir, repo, out)
   File.write(ENV["GITHUB_OUTPUT"], "push=#{any}\n", mode: "a") if ENV["GITHUB_OUTPUT"]
 end
 
+# Stitch one tag's per-arch images into an image index and push it. The
+# layers are already gzipped in the layouts, so this only uploads, and only
+# the blobs the registry lacks. Returns the pushed index digest.
+def push_tag(dir, repo, arches, tag)
+  flavour, ver = tag.split(":")
+  name = "#{flavour}-#{ver}"
+  layouts = arches.to_h do |arch|
+    arch_name, variant = docker_platform(arch)
+    platform = {"architecture" => arch_name, "os" => "linux"}
+    platform["variant"] = variant if variant
+    [platform, File.join(dir, "images-#{arch}", "oci")]
+  end
+  merged = File.join(dir, "merged", name)
+  digest = OciLayout.merge(layouts, name, merged)
+  digest_file = "#{merged}.digest"
+  out, status = Open3.capture2e("skopeo", "copy", "--all", "--preserve-digests", "--retry-times", "3",
+                                "--digestfile", digest_file, "oci:#{merged}:#{name}", "docker://#{repo}/#{flavour}:#{ver}")
+  puts "==> #{tag}", out
+  raise "skopeo copy of #{tag} failed" unless status.success?
+  pushed = File.read(digest_file).strip
+  raise "#{tag} was pushed as #{pushed}, not #{digest}" unless pushed == digest
+  digest
+end
+
 def push(dir, repo, plan_file)
   plan = JSON.parse(File.read(plan_file))
   arches = Dir[File.join(dir, "images-*")].map { |d| File.basename(d).delete_prefix("images-") }.sort
-  plan.each do |tag, entry|
-    next unless entry["push"]
-    flavour, ver = tag.split(":")
-    list = "#{flavour}-#{ver}-manifest"
-    digest_file = File.join(dir, "#{flavour}-#{ver}.digest")
-    run("buildah", "manifest", "create", list)
-    arches.each do |arch|
-      name, variant = docker_platform(arch)
-      run("buildah", "manifest", "add", "--arch", name, *(variant ? ["--variant", variant] : []), list,
-          "docker-archive:#{File.join(dir, "images-#{arch}", "#{flavour}-#{ver}-#{arch}.tar")}")
+  queue = Queue.new
+  plan.each { |tag, entry| queue << tag if entry["push"] }
+  queue.close
+  failed = []
+  PUSH_JOBS.times.map do
+    Thread.new do
+      while (tag = queue.pop)
+        begin
+          plan[tag]["digest"] = push_tag(dir, repo, arches, tag)
+        rescue => e
+          failed << "#{tag}: #{e.message}"
+        end
+      end
     end
-    run("buildah", "manifest", "push", "--format", "oci", "--all", "--digestfile", digest_file,
-        list, "docker://#{repo}/#{flavour}:#{ver}")
-    run("buildah", "manifest", "rm", list)
-    entry["digest"] = File.read(digest_file).strip
-  end
+  end.each(&:join)
+  abort "publish_images: #{failed.join("; ")}" unless failed.empty?
   File.write(plan_file, JSON.pretty_generate(plan) + "\n")
 end
 
