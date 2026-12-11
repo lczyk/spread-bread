@@ -222,7 +222,7 @@ spread-bread/
     tests/{unit,integration,lib}/
   tests/                         # spread-in-spread contract tests against the inlined yamls
     spread.yaml                  # outer spread (uses the bread-test image as its system)
-    Dockerfile.bread-test-26.04  # test-host image: bread:26.04 + docker + spread (not published)
+    Dockerfile.bread-test-26.04  # test-host image: bread-docker:26.04 + spread (not published)
     contract-{bread,bread-chisel-releases,bread-docker}/run/task.yaml
     _inner-{bread,bread-chisel-releases}/contract/task.yaml
     _inner-bread-docker/         # a whole inner project: bread-docker has no inlined yaml, so it brings its own spread.yaml
