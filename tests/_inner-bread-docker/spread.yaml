@@ -1,0 +1,58 @@
+project: bread-docker-contract
+
+path: /bread
+
+# bread-docker ships no yaml: consumers write their own backend, after the
+# README's pattern. This one differs from it in how spread reaches sshd. It
+# runs inside the outer test container, where a port published on the docker
+# host's loopback is out of reach, so it connects to the sibling container's
+# bridge IP instead.
+backends:
+  docker:
+    type: adhoc
+    allocate: |
+      set -e
+      ver=$(echo "$SPREAD_SYSTEM" | cut -d- -f2)
+      arch=${SPREAD_SYSTEM##*-}
+      id=$(docker run -d --rm --label spread-bread \
+          --platform "linux/$arch" \
+          -v /var/run/docker.sock:/var/run/docker.sock \
+          "bread-docker:$ver-$arch")
+      host=$(docker inspect "$id" --format '{{.NetworkSettings.Networks.bridge.IPAddress}}')
+      [ -n "$host" ] || FATAL "container $id has no bridge address"
+      deadline=$((SECONDS + 60))
+      until ssh-keyscan -T 5 "$host" 2>/dev/null | grep -q .; do
+          if [ "$SECONDS" -ge "$deadline" ]; then
+              docker logs "$id" >&2 || true
+              docker rm -f "$id" >/dev/null || true
+              FATAL "sshd in $id never came up"
+          fi
+          sleep 1
+      done
+      ADDRESS "$host"
+    discard: |
+      docker ps -q --filter label=spread-bread --filter network=bridge \
+          | xargs -r docker inspect --format '{{.Id}} {{.NetworkSettings.Networks.bridge.IPAddress}}' \
+          | awk -v ip="$SPREAD_SYSTEM_ADDRESS" '$2 == ip { print $1 }' \
+          | xargs -r docker rm -f
+    systems:
+      - ubuntu-24.04-amd64:
+          password: bread
+      - ubuntu-24.04-arm64:
+          password: bread
+      - ubuntu-25.10-amd64:
+          password: bread
+      - ubuntu-25.10-arm64:
+          password: bread
+      - ubuntu-26.04-amd64:
+          password: bread
+      - ubuntu-26.04-arm64:
+          password: bread
+      - ubuntu-26.10-amd64:
+          password: bread
+      - ubuntu-26.10-arm64:
+          password: bread
+
+suites:
+  tests/:
+    summary: bread-docker image contract

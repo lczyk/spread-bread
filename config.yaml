@@ -2,7 +2,7 @@
 # changing anything here cuts a new release.
 
 # Go binaries baked into the images: peel into bread, chisel + docker into
-# bread-chisel-releases, spread into bread-test.
+# bread-chisel-releases, docker into bread-docker, spread into bread-test.
 pins:
   CHISEL_REF: v1.5.1
   SPREAD_REF: "2026.07.12"
@@ -34,3 +34,4 @@ arches:
 flavours:
   - bread
   - bread-chisel-releases
+  - bread-docker

@@ -1,0 +1,24 @@
+summary: run inner spread against the bread-docker test backend
+
+variants:
+  - v24_04
+  - v25_10
+  - v26_04
+  - v26_10
+
+execute: |
+  set -e
+
+  work=$(mktemp -d)
+  trap "rm -rf $work" EXIT
+
+  # bread-docker has no inlined yaml; the inner project carries its own
+  # spread.yaml, already pointing at the locally-built images.
+  cp -r "$REPO/tests/_inner-bread-docker/." "$work"
+
+  cd "$work"
+
+  # One version per variant, on the outer's arch -- ci per-arch jobs only
+  # build one arch's images.
+  outer_arch=$(echo "$SPREAD_SYSTEM" | cut -d- -f3)
+  spread -v "docker:ubuntu-${VER}-${outer_arch}:"

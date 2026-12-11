@@ -1,0 +1,14 @@
+# Bread-docker image: bread + the docker cli, for spread tests that drive
+# docker against the rocks / images under test. No daemon: the consumer's
+# allocate mounts the host's docker socket.
+#
+# The cli is built from source (see hack/build_binaries.sh) and dropped into
+# ./cache/binaries/docker-<arch> by the binaries stamp rule before this image
+# is built.
+
+ARG BASE_TAG=22.04-amd64
+ARG BUILD_ARCH=amd64
+FROM bread:${BASE_TAG}
+ARG BUILD_ARCH
+
+COPY --chmod=0755 cache/binaries/docker-${BUILD_ARCH} /usr/local/bin/docker

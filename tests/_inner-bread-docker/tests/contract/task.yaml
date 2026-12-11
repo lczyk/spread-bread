@@ -1,0 +1,49 @@
+summary: bread-docker image contract (bread checks + a docker cli that reaches the daemon)
+
+execute: |
+  set -e
+
+  expected_ver=$(echo "$SPREAD_SYSTEM" | cut -d- -f2)
+  expected_arch=$(echo "$SPREAD_SYSTEM" | cut -d- -f3)
+
+  actual_ver=$(. /etc/os-release && echo "$VERSION_ID")
+  if [ "$expected_ver" != "$actual_ver" ]; then
+      echo "ver mismatch: expected=$expected_ver got=$actual_ver"
+      exit 1
+  fi
+
+  case "$(uname -m)" in
+      x86_64)  actual_arch=amd64 ;;
+      aarch64) actual_arch=arm64 ;;
+      armv7l)  actual_arch=armhf ;;
+      *)       actual_arch=$(uname -m) ;;
+  esac
+  if [ "$expected_arch" != "$actual_arch" ]; then
+      echo "arch mismatch: expected=$expected_arch got=$actual_arch"
+      exit 1
+  fi
+
+  command -v docker >/dev/null || {
+      echo "missing command: docker"
+      exit 1
+  }
+
+  # The cli alone proves little: it has to reach the daemon behind the socket
+  # allocate mounted.
+  server=$(docker version --format '{{.Server.Version}}') || {
+      echo "docker cli cannot reach a daemon"
+      exit 1
+  }
+  [ -n "$server" ] || {
+      echo "docker daemon reported no version"
+      exit 1
+  }
+
+  # It is the host's daemon: this container carries allocate's label, so the
+  # daemon has to list at least one such container.
+  [ -n "$(docker ps -q --filter label=spread-bread)" ] || {
+      echo "the daemon lists no spread-bread container; wrong socket"
+      exit 1
+  }
+
+  echo "ok: $SPREAD_SYSTEM (docker server $server)"

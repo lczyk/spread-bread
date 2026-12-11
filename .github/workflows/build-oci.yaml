@@ -1,6 +1,6 @@
 name: Build OCI image tarballs
 
-# Reusable. Per-arch runner builds bread + bread-chisel-releases images and
+# Reusable. Per-arch runner builds every published flavour's images and
 # saves each as a docker-archive tarball (hack/build_images.rb). Tarballs
 # upload as images-<arch>, and their config digests alone as
 # image-digests-<arch>, so the publish step can tell what changed before
@@ -117,7 +117,7 @@ jobs:
           }
           command -v sshpass >/dev/null || sudo apt-get install -y sshpass
           platform=$(hack/build_config.rb --platform ${{ matrix.arch }})
-          for flavour in bread bread-chisel-releases; do
+          for flavour in bread bread-chisel-releases bread-docker; do
             for ver in 22.04 24.04 25.10 26.04 26.10; do
               tag="$flavour:$ver-${{ matrix.arch }}"
               echo "==> logging into $tag"

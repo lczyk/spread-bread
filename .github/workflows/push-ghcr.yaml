@@ -1,7 +1,7 @@
 name: Push to GHCR
 
 # Reusable. Publishes the multiarch images from build-oci.yaml's artefacts
-# to ghcr.io/<repo>/{bread,bread-chisel-releases}:<ver> via
+# to ghcr.io/<repo>/{bread,bread-chisel-releases,bread-docker}:<ver> via
 # hack/publish_images.rb: tags whose images ghcr already has are skipped,
 # so the tarballs are only downloaded when something needs pushing.
 #
