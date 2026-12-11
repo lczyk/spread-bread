@@ -142,3 +142,11 @@ suites:
       INLINED/v25_10: $REPO/inlined/bread-chisel-releases-25.10.yaml
       INLINED/v26_04: $REPO/inlined/bread-chisel-releases-26.04.yaml
       INLINED/v26_10: $REPO/inlined/bread-chisel-releases-26.10.yaml
+
+  contract-bread-docker/:
+    summary: bread-docker image contract
+    environment:
+      VER/v24_04: "24.04"
+      VER/v25_10: "25.10"
+      VER/v26_04: "26.04"
+      VER/v26_10: "26.10"
