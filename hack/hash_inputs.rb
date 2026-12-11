@@ -56,7 +56,8 @@ def image(flavour, ver, arch)
     when "bread"
       ["images/Dockerfile.bread-#{ver}", *BREAD_FILES].map { |f| file_line(f) } + ["PEEL=#{peel(arch)}\n"]
     when "bread-chisel-releases"
-      ["images/Dockerfile.bread-chisel-releases-#{ver}", *CHISEL_FILES].map { |f| file_line(f) } + bread_deps(ver, arch)
+      ["images/Dockerfile.bread-chisel-releases-#{ver}", *CHISEL_FILES].map { |f| file_line(f) } +
+        [stamp_line("bread-docker-#{ver}-#{arch}", image("bread-docker", ver, arch)), stamp_line("binaries-#{arch}", binaries(arch))]
     when "bread-docker"
       [file_line("images/Dockerfile.bread-docker-#{ver}"), *bread_deps(ver, arch)]
     when "bread-test"
