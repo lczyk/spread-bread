@@ -179,7 +179,7 @@ jobs:
         run: git push origin "$GITHUB_SHA:refs/tags/$TAG"
 
       - name: Create release "downloads" w/ yamls + spread binaries attached
-        uses: softprops/action-gh-release@v3.0.5
+        uses: softprops/action-gh-release@v3.0.6
         with:
           tag_name: ${{ needs.revision.outputs.tag }}
           name: downloads
