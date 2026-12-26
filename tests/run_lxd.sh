@@ -6,7 +6,7 @@
 # boot, ssh.
 #
 # Usage: tests/run_lxd.sh [<ver>...]
-#   default versions: the ones the docker contract (tests/spread.yaml) covers.
+#   default versions: all of config.yaml's.
 # Needs the bread + bread-chisel-releases images for the host arch (make
 # build-bread-chisel-releases ARCH=...), plus lxd, spread and python3.
 set -euo pipefail
@@ -24,9 +24,11 @@ esac
 if [ "$#" -gt 0 ]; then
     vers=("$@")
 else
-    vers=(24.04 25.10 26.04 26.10)
+    versions=$(hack/matrix.rb versions)
+    read -ra vers <<< "$versions"
 fi
-flavours=(bread bread-chisel-releases)
+lxd_flavours=$(hack/matrix.rb lxd-flavours)
+read -ra flavours <<< "$lxd_flavours"
 port="${BREAD_LXD_TEST_PORT:-8471}"
 
 work=$(mktemp -d)
@@ -77,6 +79,11 @@ for flavour in "${flavours[@]}"; do
                 mkdir -p "$project/tests/spread/integration" "$project/tests/spread/lib"
                 cp -r tests/_inner-bread-chisel-releases/. "$project/tests/spread/integration"
                 cp tests/lib/clean-rootfs "$project/tests/spread/lib/"
+                cp config.yaml "$project/"
+                ;;
+            *)
+                echo "run_lxd: no contract tasks for $flavour" >&2
+                exit 2
                 ;;
         esac
         if ! (cd "$project" && BREAD_LXD_URL="http://127.0.0.1:$port" spread -v lxd:); then

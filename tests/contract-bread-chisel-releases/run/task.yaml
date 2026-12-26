@@ -27,6 +27,9 @@ execute: |
   mkdir -p "$work/tests/spread/lib"
   cp "$REPO/tests/lib/clean-rootfs" "$work/tests/spread/lib/"
 
+  # The contract reads the chisel pin from it.
+  cp "$REPO/config.yaml" "$work/"
+
   cd "$work"
 
   # Filter inner spread to outer's arch -- ci per-arch jobs only build
