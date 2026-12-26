@@ -19,20 +19,37 @@ permissions:
   actions: read  # build-oci.yaml reuses images built by another run
 
 jobs:
+  matrix:
+    # Not ubuntu-slim, which has no ruby.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      arches: ${{ steps.matrix.outputs.arches }}
+      native: ${{ steps.matrix.outputs.native }}
+      images: ${{ steps.matrix.outputs.images }}
+      emulated-images: ${{ steps.matrix.outputs.emulated-images }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Read the matrix from config.yaml
+        id: matrix
+        run: hack/matrix.rb ci >> "$GITHUB_OUTPUT"
+
   binaries:
+    needs: matrix
     uses: ./.github/workflows/binaries.yaml
+    with:
+      arches: ${{ needs.matrix.outputs.arches }}
 
   build-and-test:
-    needs: binaries
+    needs: [matrix, binaries]
     uses: ./.github/workflows/build-and-test.yaml
+    with:
+      matrix: ${{ needs.matrix.outputs.native }}
 
   build-oci:
-    needs: binaries
+    needs: [matrix, binaries]
     uses: ./.github/workflows/build-oci.yaml
     with:
-      matrix: >-
-        [${{ inputs.native-images && '{"runner": "ubuntu-24.04", "arch": "amd64", "lxd": true}, {"runner": "ubuntu-24.04-arm", "arch": "arm64", "lxd": true},' || '' }}
-         {"runner": "ubuntu-24.04",     "arch": "s390x",   "qemu": true, "login": true},
-         {"runner": "ubuntu-24.04",     "arch": "ppc64le", "qemu": true, "login": true},
-         {"runner": "ubuntu-24.04",     "arch": "riscv64", "qemu": true, "login": true},
-         {"runner": "ubuntu-24.04-arm", "arch": "armhf",   "qemu": true, "login": true}]
+      matrix: ${{ inputs.native-images && needs.matrix.outputs.images || needs.matrix.outputs.emulated-images }}

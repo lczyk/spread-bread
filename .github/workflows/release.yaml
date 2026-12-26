@@ -146,7 +146,8 @@ jobs:
 
           # spread + chisel-hacked binaries: rename to canonical
           # go-release-style names
-          for arch in amd64 arm64 s390x ppc64le riscv64 armhf; do
+          arches=$(hack/matrix.rb arches)
+          for arch in $arches; do
             cp "cache/binaries/spread-$arch" "release-out/spread-linux-$arch"
             cp "cache/binaries/chisel-hacked-$arch" "release-out/chisel-hacked-linux-$arch"
           done
@@ -164,11 +165,13 @@ jobs:
       - name: Cosign keyless sign binaries (produce .cosign.bundle sidecars)
         run: |
           set -e
+          arches=$(hack/matrix.rb arches)
           cd release-out
-          for f in spread-linux-{amd64,arm64,s390x,ppc64le,riscv64,armhf} chisel-hacked-linux-{amd64,arm64,s390x,ppc64le,riscv64,armhf}; do
-            cosign sign-blob --yes \
-              --bundle "$f.cosign.bundle" \
-              "$f"
+          for name in spread chisel-hacked; do
+            for arch in $arches; do
+              f="$name-linux-$arch"
+              cosign sign-blob --yes --bundle "$f.cosign.bundle" "$f"
+            done
           done
 
       # No-op on a re-run: the revision job already checked that an existing
@@ -177,6 +180,19 @@ jobs:
         env:
           TAG: ${{ needs.revision.outputs.tag }}
         run: git push origin "$GITHUB_SHA:refs/tags/$TAG"
+
+      - name: Read what the release notes quote from config.yaml
+        id: notes
+        run: |
+          set -e
+          arches=$(hack/matrix.rb arches)
+          chisel=$(hack/matrix.rb pin CHISEL_REF)
+          builder=$(hack/matrix.rb pin GO_BUILDER_IMAGE)
+          {
+            echo "arches=${arches// / / }"
+            echo "chisel=$chisel"
+            echo "builder=$builder"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Create release "downloads" w/ yamls + spread binaries attached
         uses: softprops/action-gh-release@v3.0.5
@@ -202,14 +218,14 @@ jobs:
 
             `bread-docker` has no yaml here: a project using it writes its own backend, after the pattern in the README.
 
-            **precompiled spread binaries** -- statically-linked spread CLI for linux amd64 / arm64 / s390x / ppc64le / riscv64 / armhf, cross-compiled with go 1.25.x. each binary ships with a `.sha256` checksum sidecar and a `.cosign.bundle` keyless signature bundle.
+            **precompiled spread binaries** -- statically-linked spread CLI for linux ${{ steps.notes.outputs.arches }}, cross-compiled in `${{ steps.notes.outputs.builder }}`. each binary ships with a `.sha256` checksum sidecar and a `.cosign.bundle` keyless signature bundle.
 
             ```
             curl -fsSL https://github.com/lczyk/spread-bread/releases/latest/download/spread-linux-amd64 -o /usr/local/bin/spread
             chmod +x /usr/local/bin/spread
             ```
 
-            **precompiled chisel-hacked binaries** -- chisel v1.5.1 with CHISEL_HACKS patches applied. when `CHISEL_HACKS=1` is set, skips release maintenance checks and validates releases with a faster path conflict check -- used by chisel-releases tests against in-development releases. ships with `.sha256` and `.cosign.bundle` sidecars.
+            **precompiled chisel-hacked binaries** -- chisel ${{ steps.notes.outputs.chisel }} with CHISEL_HACKS patches applied. when `CHISEL_HACKS=1` is set, skips release maintenance checks and validates releases with a faster path conflict check -- used by chisel-releases tests against in-development releases. ships with `.sha256` and `.cosign.bundle` sidecars.
 
             ```
             curl -fsSL https://github.com/lczyk/spread-bread/releases/latest/download/chisel-hacked-linux-amd64 -o /usr/local/bin/chisel-hacked

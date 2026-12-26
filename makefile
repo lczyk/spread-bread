@@ -102,11 +102,11 @@ update-base:  ## Rewrite base Dockerfile @sha256 pins to the current upstream di
 DEMO_STAMPS := $(foreach a,$(NATIVE_ARCHES),.stamp/bread-24.04-$(a) .stamp/bread-26.04-$(a))
 
 .PHONY: demo
-demo: $(DEMO_STAMPS)  ## Run the spread demo on LTS systems (24.04 + 26.04, native arches)
+demo: $(DEMO_STAMPS) demo/spread.yaml  ## Run the spread demo on LTS systems (24.04 + 26.04, native arches)
 	$(MAKE) -C demo run
 
 .PHONY: inline
-inline: $(INLINED)  ## Generate inlined/*.yaml from templates/*.yaml.in
+inline: $(INLINED) demo/spread.yaml  ## Generate inlined/*.yaml + demo/spread.yaml from their templates
 
 # Hash-stamp pattern: stamp file contents = hash of all inputs that affect
 # this image. FORCE-dep makes us recompute hash each run; stamp content only
@@ -169,6 +169,14 @@ $(FULL_TEST_STAMPS): .stamp/bread-test-%: .stamp/bread-docker-% .stamp/binaries-
 inlined/%.yaml: templates/%.yaml.in hack/inline_scripts.rb $(SCRIPTS)
 	@mkdir -p inlined
 	ruby hack/inline_scripts.rb $< $@
+
+# The demo runs the locally built images, so the ghcr ref becomes the local
+# arch-suffixed tag, as in tests/contract-*/run/task.yaml.
+demo/spread.yaml: demo/spread.yaml.in hack/inline_scripts.rb $(SCRIPTS) makefile
+	ruby hack/inline_scripts.rb $< $@.tmp
+	@grep -q 'image="ghcr\.io/lczyk/spread-bread/bread:$$ver"' $@.tmp || { echo "$<: no ghcr image ref to rewrite" >&2; exit 1; }
+	sed 's#ghcr\.io/lczyk/spread-bread/\([a-z-]*\):$$ver#\1:$$ver-$$arch#g' $@.tmp > $@
+	rm -f $@.tmp
 
 .PHONY: shell
 shell: .stamp/bread-26.04-$(SELECTED_ARCH)  ## Drop into a bread:26.04 shell (host arch). Override via ARCH=...

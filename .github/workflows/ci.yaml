@@ -31,11 +31,11 @@ jobs:
     with:
       native-images: false
 
-  # Guard: inlined/*.yaml is generated from templates/ + scripts/ and also
-  # committed (repo-tree consumers grab it directly). Regenerate and fail on
-  # drift so a template or script edit can't land without its matching
-  # inlined refresh. The full ubuntu runners ship ruby, so no extra setup.
-  # ubuntu-slim has none.
+  # Guard: inlined/*.yaml and demo/spread.yaml are generated from their
+  # templates + scripts/ and also committed (repo-tree consumers grab them
+  # directly). Regenerate and fail on drift so a template or script edit can't
+  # land without its matching refresh. The full ubuntu runners ship ruby, so
+  # no extra setup. ubuntu-slim has none.
   check-inlined:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -45,9 +45,12 @@ jobs:
 
       - name: Assert committed inlined yamls match templates + scripts
         run: |
-          make inline
-          if ! git diff --exit-code inlined/; then
-            echo "::error::inlined/*.yaml is stale -- run 'make inline' and commit the result"
+          # -B: a checkout leaves no mtimes worth trusting.
+          make -B inline
+          # Lets the diff see a generated file nobody committed.
+          git add -N inlined/ demo/spread.yaml
+          if ! git diff --exit-code inlined/ demo/spread.yaml; then
+            echo "::error::inlined/*.yaml or demo/spread.yaml is stale -- run 'make -B inline' and commit the result"
             exit 1
           fi
 
