@@ -21,7 +21,7 @@ on:
   workflow_call:
     inputs:
       # JSON matrix-include list of {runner, arch, qemu?, login?, lxd?};
-      # build.yaml owns it.
+      # hack/matrix.rb makes it.
       matrix:
         type: string
         required: true
@@ -118,8 +118,10 @@ jobs:
           }
           command -v sshpass >/dev/null || sudo apt-get install -y sshpass
           platform=$(hack/build_config.rb --platform ${{ matrix.arch }})
-          for flavour in bread bread-chisel-releases bread-docker; do
-            for ver in 22.04 24.04 25.10 26.04 26.10; do
+          flavours=$(hack/matrix.rb flavours)
+          versions=$(hack/matrix.rb versions)
+          for flavour in $flavours; do
+            for ver in $versions; do
               tag="$flavour:$ver-${{ matrix.arch }}"
               echo "==> logging into $tag"
               cid=$(docker run -d --platform "$platform" -p 127.0.0.1::22 "$tag")
@@ -143,8 +145,10 @@ jobs:
         if: matrix.lxd
         run: |
           set -e
-          for flavour in bread bread-chisel-releases; do
-            for ver in 22.04 24.04 25.10 26.04 26.10; do
+          flavours=$(hack/matrix.rb lxd-flavours)
+          versions=$(hack/matrix.rb versions)
+          for flavour in $flavours; do
+            for ver in $versions; do
               hack/pack_lxd.sh "$flavour-$ver-${{ matrix.arch }}" lxd-out
             done
           done
