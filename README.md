@@ -203,6 +203,7 @@ spread-bread/
     publish_images.rb            # stitch the per-arch layouts into multiarch indexes, push to ghcr only the tags that changed, then sign (ci)
     config_digest.rb             # image identity that survives pushing (shared by the two above)
     build_config.rb              # config.yaml for the other scripts; --make emits it for the makefile
+    matrix.rb                    # ci matrix, version / arch / flavour lists + pins from config.yaml, for the workflows and tests
     hash_inputs.rb               # what each build depends on: make stamps, ci cache keys, release inputs
     bump_revision.rb             # bump REVISION + commit "release: r<N>"
     superseded.sh                # has main moved past this REVISION? lets a queued release stop early (ci)
@@ -219,7 +220,8 @@ spread-bread/
   inlined/                       # generated self-contained spread yamls (release artefacts)
   cache/binaries/                # gitignored; cross-compiled chisel / spread / docker / peel per arch
   demo/                          # worked example with local builds + a small test suite
-    spread.yaml                  # hand-maintained inlined yaml, LTS-only (24.04 + 26.04, both arches)
+    spread.yaml.in               # template, LTS-only (24.04 + 26.04, both arches)
+    spread.yaml                  # generated from it by `make inline`, on the locally built images
     makefile
     tests/{unit,integration,lib}/
   tests/                         # spread-in-spread contract tests against the inlined yamls
@@ -251,7 +253,7 @@ make build-bread-chisel-releases ARCH=arm64
 make build-bread-docker VER=26.04
 ```
 
-regenerate distribution yamls (already committed under `inlined/`, but regenerate after script edits):
+regenerate the distribution yamls and `demo/spread.yaml` (already committed, but regenerate after script edits):
 
 ```
 make inline
