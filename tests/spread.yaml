@@ -130,6 +130,7 @@ suites:
     # task.yaml here will run inner spread against each bread inlined yaml.
     # Variants below pick which version to exercise.
     environment:
+      INLINED/v22_04: $REPO/inlined/bread-22.04.yaml
       INLINED/v24_04: $REPO/inlined/bread-24.04.yaml
       INLINED/v25_10: $REPO/inlined/bread-25.10.yaml
       INLINED/v26_04: $REPO/inlined/bread-26.04.yaml
@@ -138,6 +139,7 @@ suites:
   contract-bread-chisel-releases/:
     summary: bread-chisel-releases image contract
     environment:
+      INLINED/v22_04: $REPO/inlined/bread-chisel-releases-22.04.yaml
       INLINED/v24_04: $REPO/inlined/bread-chisel-releases-24.04.yaml
       INLINED/v25_10: $REPO/inlined/bread-chisel-releases-25.10.yaml
       INLINED/v26_04: $REPO/inlined/bread-chisel-releases-26.04.yaml
@@ -146,6 +148,7 @@ suites:
   contract-bread-docker/:
     summary: bread-docker image contract
     environment:
+      VER/v22_04: "22.04"
       VER/v24_04: "24.04"
       VER/v25_10: "25.10"
       VER/v26_04: "26.04"

@@ -36,6 +36,10 @@ backends:
           | awk -v ip="$SPREAD_SYSTEM_ADDRESS" '$2 == ip { print $1 }' \
           | xargs -r docker rm -f
     systems:
+      - ubuntu-22.04-amd64:
+          password: bread
+      - ubuntu-22.04-arm64:
+          password: bread
       - ubuntu-24.04-amd64:
           password: bread
       - ubuntu-24.04-arm64:

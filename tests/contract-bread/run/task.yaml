@@ -1,6 +1,7 @@
 summary: run inner spread against an inlined bread yaml
 
 variants:
+  - v22_04
   - v24_04
   - v25_10
   - v26_04
