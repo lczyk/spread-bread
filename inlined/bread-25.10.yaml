@@ -98,6 +98,10 @@ backends:
           --name "$container_name" \
           -d "$image"
 
+      # --rm only fires once the container stops, so a failed allocation has to remove
+      # it. Keep this silent: spread reads FATAL off the last line of output.
+      trap 'docker rm -f "$container_name" >/dev/null 2>&1 || true' EXIT
+
       # sshd is up within a second or two. The bound and the liveness check are
       # backstops: a container that dies on start would otherwise spin here until
       # spread's own timeout, which reports nothing about the container.
@@ -168,13 +172,13 @@ backends:
           done
           if [ -z "$handshake" ]; then
               docker logs "$container_name" >&2 2>&1 || true
-              # --rm only fires once the container stops, and a plain exit 1 has
-              # spread retry the allocation for 5 minutes; FATAL does not.
-              docker rm -f "$container_name" >/dev/null 2>&1 || true
+              # A plain exit 1 has spread retry the allocation for 5 minutes; FATAL
+              # does not.
               FATAL "sshd in $container_name is running but no ssh handshake completes"
           fi
       fi
 
+      trap - EXIT
       ADDRESS "$address"
     discard: |
       #!/bin/bash
